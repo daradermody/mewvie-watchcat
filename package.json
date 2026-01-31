@@ -2,18 +2,47 @@
   "name": "mewvie-watchcat",
   "version": "0.1.0",
   "description": "Stay up to date with movies out in your local cinemas",
-  "main": "src/index.js",
-  "keywords": [
-    "movies",
-    "watch"
-  ],
+  "scripts": {
+    "start": "bun run --watch src/index.ts",
+    "start:prod": "NODE_ENV=production bun run src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "deploy": "rsync --progress --delete -ae 'ssh -p 2222' package.json src bun.lock bunfig.toml README.md tsconfig.json node_modules ca3.ie:/usr/local/lib/mewvie-watchcat && ssh ca3.ie -p 2222 'sudo systemctl restart mewvie-watchcat'"
+  },
+  "keywords": ["movies", "watch"],
   "author": "Dara Dermody",
   "license": "MIT",
   "dependencies": {
+    "@mantine/core": "^8.3.13",
+    "@mantine/hooks": "^8.3.13",
+    "@mantine/notifications": "^8.3.13",
+    "@tabler/icons-react": "^3.36.1",
+    "@tanstack/react-query": "^5.90.20",
+    "@tanstack/react-query-devtools": "^5.91.2",
+    "@tanstack/react-router": "^1.157.11",
+    "@tanstack/react-router-devtools": "^1.157.11",
+    "@trpc/server": "^11.8.1",
+    "@trpc/tanstack-react-query": "^11.8.1",
+    "@types/jsdom": "^27.0.0",
     "axios": "^0.18.0",
-    "jsdom": "^13.1.0",
+    "croner": "^9.1.0",
+    "jsdom": "^27.4.0",
     "lodash": "^4.17.10",
+    "motion": "^12.29.2",
     "nodemailer": "^4.6.7",
-    "pug": "^2.0.3"
+    "pug": "^2.0.3",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "temporal-polyfill": "^0.3.0",
+    "zod": "^4.3.6"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^19.2.9",
+    "@types/react-dom": "^19.2.3"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
   }
 }
+

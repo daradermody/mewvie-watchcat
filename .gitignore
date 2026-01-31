@@ -3,3 +3,4 @@ movies.json
 /.idea
 node_modules
 **/templates/*.html
+/data

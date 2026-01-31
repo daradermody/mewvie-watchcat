@@ -1,0 +1,15 @@
+[Unit]
+Description=Mewvie Watchcat
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=500
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStartPre=/bin/mkdir -p /var/lib/mewvie-watchcat
+EnvironmentFile=/etc/mewvie-watchcat/mewvie-watchcat.conf
+ExecStart=/home/dara/.bun/bin/bun /usr/local/lib/mewvie-watchcat/src/index.ts
+
+[Install]
+WantedBy=multi-user.target.
