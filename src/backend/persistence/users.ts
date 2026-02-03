@@ -1,42 +1,11 @@
 import { db } from './database.ts'
 
-db.run(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL,
-    firstName TEXT NOT NULL,
-    lastName TEXT NOT NULL
-  );
-`);
-db.run(`
-  CREATE TABLE IF NOT EXISTS user_movie_attributes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    userId INTEGER NOT NULL,
-    movieId INTEGER NOT NULL,
-    saved BOOLEAN DEFAULT FALSE,
-    hidden BOOLEAN DEFAULT FALSE,
-    FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (movieId) REFERENCES movies(id) ON DELETE CASCADE
-    UNIQUE(userId, movieId)
-  );
-`);
-
 export class StoredUser {
   constructor(
     public readonly id: number,
     public readonly username: string,
     public readonly firstName: string,
     public readonly lastName: string
-  ) {}
-}
-
-export class UserMovieAttributes {
-  constructor(
-    public readonly id: number,
-    public readonly userId: number,
-    public readonly movieId: number,
-    public readonly saved: boolean,
-    public readonly hidden: boolean
   ) {}
 }
 

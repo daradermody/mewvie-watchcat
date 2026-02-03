@@ -1,16 +1,15 @@
-import { createRoute, Link } from '@tanstack/react-router'
-import { rootRoute } from '../root.tsx'
+import { Center, Grid, Loader, Notification, Title } from '@mantine/core'
 import { useDocumentTitle } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
-import { trpc } from '../queryClient.ts'
-import { useErrorNotifier } from '../tools/errors.tsx'
-import { Badge, Center, Grid, Loader, Notification, Title } from '@mantine/core'
-import { MovieCard } from '../components/movie_card.tsx'
-import { LocationsShowingMovie } from '../components/locations_showing_movie.tsx'
-import type { StoredMovieV2 } from '../../backend/persistence/data.ts'
-import { Temporal } from 'temporal-polyfill'
+import { createRoute, Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { formatFullDate } from '../tools/dates.ts'
+import { Temporal } from 'temporal-polyfill'
+import { LocationsShowingMovie } from '../components/locations_showing_movie.tsx'
+import { MovieCard } from '../components/movie_card.tsx'
+import { trpc } from '../queryClient.ts'
+import { rootRoute } from '../root.tsx'
+import { formatFullDate, groupMoviesByDate } from '../tools/dates.ts'
+import { useErrorNotifier } from '../tools/errors.tsx'
 
 export const savedMoviesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -30,8 +29,10 @@ function SavedMovies() {
 }
 
 function UpcomingMoviesList() {
-  const { data, isLoading, error } = useQuery(trpc.movie.all.queryOptions({ saved: true } ))
+  const { data: movies, isLoading, error } = useQuery(trpc.movie.all.queryOptions({ saved: true }))
   useErrorNotifier('Error fetching saved movies', error)
+
+  const dateAndMovies = useMemo(() => Object.entries(groupMoviesByDate(movies)).sort(), [movies])
 
   if (isLoading) return <Center h="100px"><Loader type="dots"/></Center>
   if (error) {
@@ -42,30 +43,21 @@ function UpcomingMoviesList() {
     )
   }
 
-  if (!data?.length) {
+  if (!dateAndMovies?.length) {
     return <div>No saved movies. Check out <Link to="/">what's in cinemas</Link>.</div>
   }
-  return (
-    <Grid gutter={{ base: 'xs', sm: 'md', md: 'lg' }}>
-      {data.map(movie => (
-        <Grid.Col span={{ xs: 12, sm: 6 }} key={movie.id}>
-          <MovieCardWithNextTime movie={movie}/>
-        </Grid.Col>
-      ))}
-    </Grid>
-  )
-}
-
-function MovieCardWithNextTime({ movie }: { movie: StoredMovieV2 }) {
-  const nextDate = useMemo(() => {
-    if (!movie.times[0]) return undefined
-    return formatFullDate(Temporal.Instant.from(movie.times[0].time).toZonedDateTimeISO(Temporal.Now.timeZoneId()))
-  }, [movie])
-
-  return (
-    <MovieCard movie={movie}>
-      <LocationsShowingMovie movieTimes={movie.times}/>
-      {nextDate && <i>{nextDate}</i>}
-    </MovieCard>
-  )
+  return dateAndMovies.map(([date, moviesOnDate]) => (
+    <div key={date}>
+      <Title mt="xl" mb="md" order={2}>{date ? formatFullDate(Temporal.PlainDate.from(date)) : 'Unknown'}</Title>
+      <Grid gutter={{ base: 'xs', sm: 'md', md: 'lg' }}>
+        {(moviesOnDate || []).map(movie => (
+          <Grid.Col span={{ xs: 12, sm: 6 }} key={movie.id}>
+            <MovieCard movie={movie}>
+              <LocationsShowingMovie movieTimes={movie.times}/>
+            </MovieCard>
+          </Grid.Col>
+        ))}
+      </Grid>
+    </div>
+  ))
 }

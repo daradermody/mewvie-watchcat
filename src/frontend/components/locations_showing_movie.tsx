@@ -1,9 +1,9 @@
-import type { TimesForMovie } from '../../backend/persistence/data.ts'
+import { Badge, Group, Loader } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import type { TimesForMovie } from '../../api_types.ts'
 import { trpc } from '../queryClient.ts'
 import { useErrorNotifier } from '../tools/errors.tsx'
-import { useMemo } from 'react'
-import { Badge, Group, Loader } from '@mantine/core'
 
 export function LocationsShowingMovie({ movieTimes }: { movieTimes: TimesForMovie[] }) {
   const { data: cinemas, isLoading: loadingCinemas, error: cinemaError } = useQuery(trpc.cinema.all.queryOptions())
@@ -22,7 +22,7 @@ export function LocationsShowingMovie({ movieTimes }: { movieTimes: TimesForMovi
     return Array.from(new Set(locations))
   }, [cinemasById, movieTimes])
 
-  if (loadingCinemas) return <Loader size="sm" />
+  if (loadingCinemas) return <Loader size="sm"/>
 
   return (
     <Group gap="xs">

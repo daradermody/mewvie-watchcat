@@ -1,8 +1,9 @@
 import { Cron } from 'croner'
-import { Temporal } from 'temporal-polyfill'
 import { JSDOM } from 'jsdom'
+import { Temporal } from 'temporal-polyfill'
 import { cinemas } from '../cinemas.ts'
-import { storeMovies, storeTimes, type TimeToStore } from '../persistence/data.ts'
+import { type MovieToStore, replaceMovies, replaceTimes, type TimeToStore } from '../persistence/data.ts'
+import { getRottenTomatoesScore } from './rotten_tomatoes.ts'
 
 export const scraperJob = new Cron('@daily', fetchAllCinemaListings)
 
@@ -12,29 +13,56 @@ async function fetchAllCinemaListings() {
 
   for (const cinema of cinemas) {
     console.log(`processing ${cinema.name} (${cinema.location})`)
-    const dom = await JSDOM.fromURL(cinema.entertainmentIdUrl)
-    const result = parseCinemaListings(dom.window.document)
-    for (const [movieId, movie] of Object.entries(result.moviesById)) {
-      moviesById[movieId] = movie
+    try {
+      const dom = await JSDOM.fromURL(cinema.entertainmentIdUrl)
+      const result = parseCinemaListings(dom.window.document)
+      for (const [movieId, movie] of Object.entries(result.moviesById)) {
+        moviesById[movieId] = movie
+      }
+      cinemaToMovieToTimes[cinema.id] = result.timesByMovie
+    } catch (e) {
+      console.error(`Failed to process cinema ${cinema.name} (${cinema.location}):`, e)
     }
-    cinemaToMovieToTimes[cinema.id] = result.timesByMovie
   }
 
-  storeMovies(Object.values(moviesById))
+  const moviesToStore = await Promise.all(Object.values(moviesById).map(async (movie): Promise<MovieToStore> => {
+    if (!movie.imdbId) return movie
+    try {
+      const score = await getRottenTomatoesScore(movie.imdbId)
+      if (!score) return movie
+      return {
+        ...movie,
+        rtConsensus: score.consensus,
+        rtLink: score.link,
+        rtScore: score.score,
+        rtState: score.state,
+      }
+    } catch (e) {
+      console.error(`Failed to get Rotten Tomatoes score for movie ${movie.title} (${movie.imdbId}):`, e)
+      return movie
+    }
+  }))
 
   const times: TimeToStore[] = []
   for (const [cinemaId, movieToTimes] of Object.entries(cinemaToMovieToTimes)) {
     for (const [movieId, movieTimes] of Object.entries(movieToTimes)) {
       for (const time of movieTimes) {
-        times.push({ movieId: Number(movieId), cinemaId, time: time.toString() } )
+        times.push({ movieId: Number(movieId), cinemaId, time: time.toString() })
       }
     }
   }
-  storeTimes(times)
+
+  try {
+    replaceMovies(moviesToStore)
+    replaceTimes(times)
+  } catch (e) {
+    console.error('Failed to insert movies and times into database:', e)
+  }
 }
 
 interface ParsedMovie {
   id: number
+  imdbId?: string
   title: string
   posterPath: string
 }
@@ -42,8 +70,10 @@ interface ParsedMovie {
 function parseCinemaListings(document: Document): { moviesById: Record<string, ParsedMovie>, timesByMovie: Record<string, Temporal.ZonedDateTime[]> } {
   const movieInfo = JSON.parse(document.querySelector('cinema-filter')!.getAttribute(':movies')!) as { id: number; imdb_id: string, title: string }[]
   const movieTitleToId: Record<string, number> = {}
+  const movieTitleToImdbId: Record<string, string | undefined> = {}
   for (const movie of movieInfo) {
-    movieTitleToId[movie.title] = Number(movie.imdb_id) || movie.id
+    movieTitleToId[movie.title] = movie.id
+    movieTitleToImdbId[movie.title] = movie.imdb_id ? `tt${movie.imdb_id}` : undefined
   }
 
   const moviesById: Record<string, ParsedMovie> = {}
@@ -54,8 +84,9 @@ function parseCinemaListings(document: Document): { moviesById: Record<string, P
       const title = posterImg.alt
       const movie: ParsedMovie = {
         id: movieTitleToId[title]!,
+        imdbId: movieTitleToImdbId[title],
         title,
-        posterPath: posterImg.src || posterImg.getAttribute('data-src') || ''
+        posterPath: posterImg.src || posterImg.getAttribute('data-src') || '',
       }
       moviesById[movie.id] = movie
       timesByMovie[movie.id] = extractMovieTimes(block)
@@ -65,8 +96,8 @@ function parseCinemaListings(document: Document): { moviesById: Record<string, P
 }
 
 function extractMovieTimes(block: Element): Temporal.ZonedDateTime[] {
-  const currentYear = Temporal.Now.plainDateISO().year;
-  const times: Temporal.ZonedDateTime[] = [];
+  const currentYear = Temporal.Now.plainDateISO().year
+  const times: Temporal.ZonedDateTime[] = []
 
   block.querySelectorAll('.airings-block > div')
     .forEach(airingBlock => {
@@ -89,18 +120,31 @@ function extractMovieTimes(block: Element): Temporal.ZonedDateTime[] {
 
 function shortMonthToNumber(month: string): string {
   switch (month.toLowerCase()) {
-    case 'jan': return '01';
-    case 'feb': return '02';
-    case 'mar': return '03';
-    case 'apr': return '04';
-    case 'may': return '05';
-    case 'jun': return '06';
-    case 'jul': return '07';
-    case 'aug': return '08';
-    case 'sep': return '09';
-    case 'oct': return '10';
-    case 'nov': return '11';
-    case 'dec': return '12';
-    default: throw new Error(`Invalid month value: ${month}`)
+    case 'jan':
+      return '01'
+    case 'feb':
+      return '02'
+    case 'mar':
+      return '03'
+    case 'apr':
+      return '04'
+    case 'may':
+      return '05'
+    case 'jun':
+      return '06'
+    case 'jul':
+      return '07'
+    case 'aug':
+      return '08'
+    case 'sep':
+      return '09'
+    case 'oct':
+      return '10'
+    case 'nov':
+      return '11'
+    case 'dec':
+      return '12'
+    default:
+      throw new Error(`Invalid month value: ${month}`)
   }
 }

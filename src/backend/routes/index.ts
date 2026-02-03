@@ -1,10 +1,9 @@
 import { initTRPC } from '@trpc/server'
 import { z } from 'zod'
-import type { Cinema } from '../../api_types.ts'
+import type { Cinema, Movie } from '../../api_types.ts'
 import { storedData, storedUsers } from '../persistence/index.ts'
 import { cinemas } from '../cinemas.ts'
 import type { StoredUser } from '../persistence/users.ts'
-import { type StoredMovieV2 } from '../persistence/data.ts'
 import { Temporal } from 'temporal-polyfill'
 
 const t = initTRPC.context<{ user: StoredUser }>().create()
@@ -17,7 +16,7 @@ export const appRouter = router({
       includeHidden: z.boolean().optional(),
       location: z.string().optional()
     }).optional())
-    .query(({ input, ctx }): StoredMovieV2[] => {
+    .query(({ input, ctx }): Movie[] => {
       let movies = storedData.getMoviesForUser(ctx.user.id)
       movies = filterMoviesByLocation(movies, input?.location)
       movies = filterMoviesByHidden(movies, input?.includeHidden)
@@ -29,7 +28,7 @@ export const appRouter = router({
       location: z.string().optional(),
       includeHidden: z.boolean().optional()
     }).optional())
-    .query(({ input, ctx }): StoredMovieV2[] => {
+    .query(({ input, ctx }): Movie[] => {
       let movies = storedData.getMoviesForUser(ctx.user.id)
       movies = filterMoviesByLocation(movies, input?.location)
       movies = filterMoviesByHidden(movies, input?.includeHidden)
@@ -45,7 +44,7 @@ export const appRouter = router({
       }),
     info: publicProcedure
       .input(z.number())
-      .query(({ input, ctx }): StoredMovieV2 => {
+      .query(({ input, ctx }): Movie => {
         const movie = storedData.getMoviesForUser(ctx.user.id).find(m => m.id === input)
         if (!movie) {
           throw new Error(`Movie with ID '${input}' not found`)
@@ -71,7 +70,7 @@ export const appRouter = router({
   }
 });
 
-function filterMoviesByLocation(movies: StoredMovieV2[], location?: string): StoredMovieV2[] {
+function filterMoviesByLocation(movies: Movie[], location?: string): Movie[] {
   if (!location) return movies
   const cinemaIds = cinemas
     .filter(cinema => cinema.location === location)
@@ -79,15 +78,15 @@ function filterMoviesByLocation(movies: StoredMovieV2[], location?: string): Sto
   return movies.filter(movie => movie.times.some(time => cinemaIds.includes(time.cinemaId)))
 }
 
-function filterMoviesByHidden(movies: StoredMovieV2[], includeHidden?: boolean): StoredMovieV2[] {
+function filterMoviesByHidden(movies: Movie[], includeHidden?: boolean): Movie[] {
   return includeHidden ? movies : movies.filter(movie => !movie.hidden)
 }
 
-function filterMoviesBySaved(movies: StoredMovieV2[], savedOnly?: boolean): StoredMovieV2[] {
+function filterMoviesBySaved(movies: Movie[], savedOnly?: boolean): Movie[] {
   return savedOnly ? movies.filter(movie => movie.saved) : movies
 }
 
-function sortByNextTime(movieA: StoredMovieV2, movieB: StoredMovieV2): number {
+function sortByNextTime(movieA: Movie, movieB: Movie): number {
   const timeA = movieA.times[0]?.time
   const timeB = movieB.times[0]?.time
   if (!timeA && !timeB) return 0

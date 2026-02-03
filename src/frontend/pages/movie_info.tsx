@@ -1,13 +1,15 @@
-import { AspectRatio, Badge, Card, Center, Grid, Group, Loader, Notification, SimpleGrid, Stack, Title } from '@mantine/core'
+import { Badge, Card, Center, Group, Image, Loader, Notification, SimpleGrid, Stack, Title, useMatches } from '@mantine/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createRoute } from '@tanstack/react-router'
-import { rootRoute } from '../root.tsx'
-import { useQuery } from '@tanstack/react-query'
-import { trpc } from '../queryClient.ts'
-import { useErrorNotifier } from '../tools/errors.tsx'
-import { Temporal } from 'temporal-polyfill'
 import { useMemo } from 'react'
-import type { StoredMovieV2, TimesForMovie } from '../../backend/persistence/data.ts'
+import { Temporal } from 'temporal-polyfill'
+import type { Movie, TimesForMovie } from '../../api_types.ts'
+import { MovieActions } from '../components/movie_actions.tsx'
+import RottenTomatoesReview from '../components/rotten_tomatoes_review.tsx'
+import { trpc } from '../queryClient.ts'
+import { rootRoute } from '../root.tsx'
 import { formatFullDate } from '../tools/dates.ts'
+import { useErrorNotifier } from '../tools/errors.tsx'
 
 export const movieInfoRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -39,13 +41,45 @@ function MovieInfo() {
   )
 }
 
-function MovieSummary({ movie }: { movie: StoredMovieV2 }) {
+function MovieSummary({ movie }: { movie: Movie }) {
+  const summaryWrap = useMatches<'wrap' | 'nowrap'>({ base: 'wrap', xs: 'nowrap' })
+  const actionsFullWidth = useMatches({ base: true, sm: false })
+  const queryClient = useQueryClient()
+
+  function onMovieUpdate() {
+    void queryClient.invalidateQueries({ queryKey: trpc.moviesInCinemas.queryKey() })
+    void queryClient.invalidateQueries({ queryKey: trpc.upcomingMovies.queryKey() })
+    void queryClient.invalidateQueries({ queryKey: trpc.movie.all.queryKey() })
+    void queryClient.invalidateQueries({ queryKey: trpc.movie.info.queryKey(movie.id) })
+  }
+
+  const { mutate: setHidden, isPending: hidePending, error: hideError } = useMutation(trpc.user.setMovieHidden.mutationOptions({ onSuccess: onMovieUpdate }))
+  useErrorNotifier('Error hiding movie', hideError)
+  const { mutate: setSaved, isPending: savePending, error: saveError } = useMutation(trpc.user.setMovieSaved.mutationOptions({ onSuccess: onMovieUpdate }))
+  useErrorNotifier('Error hiding movie', saveError)
+
   return (
-    <Group wrap="nowrap" align="flex-start">
-      <img style={{ width: 185, height: 278 }} src={movie.posterPath} alt="movie poster"/>
-      <Stack>
+    <Group wrap={summaryWrap} gap="xl" align="flex-start">
+      <Image
+        w={{ base: 250, xs: 185 }}
+        h={{ base: 380, xs: 278 }}
+        maw="100%"
+        m="0 auto"
+        alt={`Poster for ${movie.title}`}
+        src={movie.posterPath}
+      />
+      <Stack style={{ flexGrow: 1 }}>
         <Title>{movie.title}</Title>
-        <i>No description available</i>
+        <RottenTomatoesReview tomatometer={movie.tomatometer}/>
+        <MovieActions
+          movie={movie}
+          size="lg"
+          fullWidth={actionsFullWidth}
+          isSaving={savePending}
+          isHiding={hidePending}
+          onSave={() => setSaved({ movieId: movie.id, saved: !movie.saved })}
+          onHide={() => setHidden({ movieId: movie.id, hidden: !movie.hidden })}
+        />
       </Stack>
     </Group>
   )

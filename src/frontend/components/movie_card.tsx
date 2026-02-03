@@ -1,37 +1,38 @@
-import { Box, Button, Card, Center, em, getBreakpointValue, Group, Stack, Title, Tooltip, useMantineTheme } from '@mantine/core'
+import { Box, Card, Center, Group, Stack, Title, useMatches } from '@mantine/core'
+import { IconBookmark, IconBookmarkFilled, IconEyeFilled, IconEyeOff } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMediaQuery } from '@mantine/hooks'
+import { Link } from '@tanstack/react-router'
 import { animate, cubicBezier, motion, MotionValue, useMotionValue, useTransform } from 'motion/react'
+import { type ReactNode, useCallback, useEffect } from 'react'
+import type { Movie } from '../../api_types.ts'
 import { trpc } from '../queryClient.ts'
 import { useErrorNotifier } from '../tools/errors.tsx'
-import { type ReactNode, useCallback, useEffect } from 'react'
-import { Link } from '@tanstack/react-router'
-import { IconBookmark, IconBookmarkFilled, IconEyeFilled, IconEyeOff } from '@tabler/icons-react'
-import type { StoredMovieV2 } from '../../backend/persistence/data.ts'
+import { MovieActions } from './movie_actions.tsx'
 
 const SWIPE_DISTANCE_THRESHOLD = 150
 
-export function MovieCard({ movie, children }: { movie: StoredMovieV2; children?: ReactNode }) {
+export function MovieCard({ movie, children }: { movie: Movie; children?: ReactNode }) {
   const x = useMotionValue(0)
-  const theme = useMantineTheme()
-  const mdValue = getBreakpointValue(theme.breakpoints.sm, theme.breakpoints)
-  const isMdOrLarger = useMediaQuery(`(min-width: ${em(mdValue)})`)
+  const drag = useMatches<'x' | false>({ base: 'x', md: false })
   const resetCardAnimations = useCallback(() => void animate(x, 0, { duration: 0.2 }), [x])
 
   const queryClient = useQueryClient()
+
   function onMovieUpdate() {
     void queryClient.invalidateQueries({ queryKey: trpc.moviesInCinemas.queryKey() })
     void queryClient.invalidateQueries({ queryKey: trpc.upcomingMovies.queryKey() })
     void queryClient.invalidateQueries({ queryKey: trpc.movie.all.queryKey() })
+    void queryClient.invalidateQueries({ queryKey: trpc.movie.info.queryKey(movie.id) })
   }
+
   const { mutate: setHidden, isPending: hidePending, error: hideError } = useMutation(trpc.user.setMovieHidden.mutationOptions({
     onSuccess: onMovieUpdate,
-    onError: resetCardAnimations
+    onError: resetCardAnimations,
   }))
   useErrorNotifier('Error hiding movie', hideError)
   const { mutate: setSaved, isPending: savePending, error: saveError } = useMutation(trpc.user.setMovieSaved.mutationOptions({
     onSuccess: onMovieUpdate,
-    onError: resetCardAnimations
+    onError: resetCardAnimations,
   }))
   useErrorNotifier('Error hiding movie', saveError)
 
@@ -39,7 +40,7 @@ export function MovieCard({ movie, children }: { movie: StoredMovieV2; children?
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ position: 'relative', overflowX: 'hidden' }}>
       <CardBackground x={x} isSaved={movie.saved} isHidden={movie.hidden}/>
       <motion.div
-        drag={isMdOrLarger ? false : 'x'}
+        drag={drag}
         dragElastic={0}
         style={{ x }}
         onDragEnd={async (_e, info) => {
@@ -68,13 +69,15 @@ export function MovieCard({ movie, children }: { movie: StoredMovieV2; children?
                 <Title order={3} lineClamp={1} mb="sm">{movie.title}</Title>
                 {children}
               </Box>
-              <Actions
-                movie={movie}
-                isSaving={savePending}
-                isHiding={hidePending}
-                onSave={() => setSaved({ movieId: movie.id, saved: !movie.saved })}
-                onHide={() => setHidden({ movieId: movie.id, hidden: !movie.hidden })}
-              />
+              <Box visibleFrom="sm">
+                <MovieActions
+                  movie={movie}
+                  isSaving={savePending}
+                  isHiding={hidePending}
+                  onSave={() => setSaved({ movieId: movie.id, saved: !movie.saved })}
+                  onHide={() => setHidden({ movieId: movie.id, hidden: !movie.hidden })}
+                />
+              </Box>
             </Stack>
           </Card>
         </Link>
@@ -86,13 +89,13 @@ export function MovieCard({ movie, children }: { movie: StoredMovieV2; children?
 function CardBackground({ x, isSaved, isHidden }: { x: MotionValue<number>, isSaved: boolean, isHidden: boolean }) {
   const { hideOpacity, saveOpacity } = useTransform(x, [-200, 0, 200], {
     hideOpacity: [0, 0, 1],
-    saveOpacity: [1, 0, 0]
+    saveOpacity: [1, 0, 0],
   })
   const scale = useTransform(
     x,
     [-SWIPE_DISTANCE_THRESHOLD, 0, SWIPE_DISTANCE_THRESHOLD],
     [1.2, 1, 1.2],
-    { ease: cubicBezier(0, 1, 1, 0) }
+    { ease: cubicBezier(0, 1, 1, 0) },
   )
 
   return (
@@ -111,7 +114,7 @@ function CardBackground({ x, isSaved, isHidden }: { x: MotionValue<number>, isSa
   )
 }
 
-function MovieAttributeIcons({ movie }: { movie: StoredMovieV2 }) {
+function MovieAttributeIcons({ movie }: { movie: Movie }) {
   const savedScale = useMotionValue(1)
   const hiddenScale = useMotionValue(1)
 
@@ -130,49 +133,6 @@ function MovieAttributeIcons({ movie }: { movie: StoredMovieV2 }) {
           <IconEyeOff/>
         </motion.div>
       )}
-    </Group>
-  )
-}
-
-interface ActionsProps {
-  movie: StoredMovieV2
-  isSaving?: boolean
-  isHiding?: boolean
-  onSave(): void
-  onHide(): void
-}
-function Actions({ movie, isHiding, isSaving, onSave, onHide }: ActionsProps ) {
-  return (
-    <Group gap="0" visibleFrom="sm">
-      <Tooltip label={movie.saved ? 'Unsave movie' : 'Save movie'} openDelay={500}>
-        <Button
-          size="sm"
-          variant="subtle"
-          c="dark.2"
-          loading={isSaving}
-          onClick={e => {
-            e.preventDefault()
-            onSave()
-          }}
-        >
-          {movie.saved ? <IconBookmarkFilled/> : <IconBookmark/>}
-        </Button>
-      </Tooltip>
-
-      <Tooltip label={movie.hidden ? 'Unhide movie' : 'Hide movie'} openDelay={500}>
-        <Button
-          size="sm"
-          variant="subtle"
-          c="dark.2"
-          loading={isHiding}
-          onClick={e => {
-            e.preventDefault()
-            onHide()
-          }}
-        >
-          {movie.hidden ? <IconEyeOff/> : <IconEyeFilled/>}
-        </Button>
-      </Tooltip>
     </Group>
   )
 }
