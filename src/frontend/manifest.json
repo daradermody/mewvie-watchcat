@@ -1,0 +1,14 @@
+{
+  "name": "Mewvie Watchcat",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "160x160",
+      "type": "image/png"
+    }
+  ],
+  "display": "standalone",
+  "theme_color": "#694fad",
+  "background_color": "#242424"
+}
