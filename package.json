@@ -6,7 +6,7 @@
     "start": "bun run --watch src/index.ts",
     "start:prod": "NODE_ENV=production bun run src/index.ts",
     "typecheck": "tsc --noEmit",
-    "docker:publish": "docker build --platform linux/amd64,linux/arm64 -t daradermody/mewvie-watchcat:latest --push ."
+    "docker:publish": "docker build --pull --platform linux/amd64,linux/arm64 -t daradermody/mewvie-watchcat:latest --push ."
   },
   "keywords": ["movies", "watch"],
   "author": "Dara Dermody",
