@@ -4,3 +4,4 @@ movies.json
 node_modules
 **/templates/*.html
 /data
+.env

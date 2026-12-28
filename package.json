@@ -6,7 +6,7 @@
     "start": "bun run --watch src/index.ts",
     "start:prod": "NODE_ENV=production bun run src/index.ts",
     "typecheck": "tsc --noEmit",
-    "deploy": "rsync --progress --delete -ae 'ssh -p 2222' package.json src bun.lock bunfig.toml README.md tsconfig.json node_modules ca3.ie:/usr/local/lib/mewvie-watchcat && ssh ca3.ie -p 2222 'sudo systemctl restart mewvie-watchcat'"
+    "docker:publish": "docker build --platform linux/amd64,linux/arm64 -t daradermody/mewvie-watchcat:latest --push ."
   },
   "keywords": ["movies", "watch"],
   "author": "Dara Dermody",

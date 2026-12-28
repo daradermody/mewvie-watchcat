@@ -1,0 +1,13 @@
+node_modules
+Dockerfile*
+.dockerignore
+.git
+.gitignore
+.env
+README.md
+LICENSE
+.vscode
+.idea
+mewvie-watchcat.service
+data
+compose.yaml

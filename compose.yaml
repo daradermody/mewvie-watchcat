@@ -1,0 +1,11 @@
+services:
+  mewvie-watchcat:
+    image: daradermody/mewvie-watchcat:latest
+    container_name: mewvie-watchcat
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+    environment:
+      - DATA_DIR=/data
+      - OMDB_TOKEN=${OMDB_TOKEN}
